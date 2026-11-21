@@ -6,7 +6,12 @@ import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.BlastFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.SmokerBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.item.crafting.AbstractCookingRecipe;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
@@ -40,22 +45,67 @@ public final class BlockyBlockInteraction {
         if (furnace == null) return "Поруч не знайшов пічку.";
 
         int taken = moveSlotToInventory(furnace, 2, inventory);
+        int inputAdded = 0;
         int fuelAdded = 0;
 
-        // Only move items recognized by the vanilla furnace-fuel tag.
-        // Input items are deliberately left untouched until recipe-aware smelting is added.
+        // Use the recipe type that matches the vanilla furnace variant. Recipe lookup
+        // prevents arbitrary items from being placed into the input slot.
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (stack.isEmpty() || !level.fuelValues().isFuel(stack)) continue;
+            if (stack.isEmpty() || !furnace.canPlaceItem(0, stack)) continue;
+
+            ItemStack result = getCookingResult(furnace, level, stack);
+            if (result.isEmpty() || !canFitFurnaceOutput(furnace, result)) continue;
+
+            inputAdded = insertIntoSlot(inventory, slot, furnace, 0);
+            if (inputAdded > 0) break;
+        }
+
+        // Keep recipe ingredients (for example logs) out of the fuel slot so they
+        // are not accidentally burned instead of being processed as input.
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.isEmpty() || !level.fuelValues().isFuel(stack)
+                    || !getCookingResult(furnace, level, stack).isEmpty()) continue;
             fuelAdded += insertIntoSlot(inventory, slot, furnace, 1);
             if (fuelAdded > 0) break;
         }
 
         furnace.setChanged();
-        if (taken == 0 && fuelAdded == 0) {
-            return "Знайшов пічку, але немає готового результату для забирання або палива для завантаження.";
+        if (taken == 0 && inputAdded == 0 && fuelAdded == 0) {
+            return "Знайшов пічку, але немає готового результату, сумісного предмета для переплавлення або палива.";
         }
-        return "Пічка обслужена: забрав " + taken + " предметів і додав " + fuelAdded + " одиниць палива.";
+        return "Пічка обслужена: забрав " + taken + " предметів, завантажив "
+                + inputAdded + " предметів для переплавлення та додав " + fuelAdded + " одиниць палива.";
+    }
+
+    private static RecipeType<? extends AbstractCookingRecipe> getCookingRecipeType(
+            AbstractFurnaceBlockEntity furnace) {
+        if (furnace instanceof BlastFurnaceBlockEntity) return RecipeType.BLASTING;
+        if (furnace instanceof SmokerBlockEntity) return RecipeType.SMOKING;
+        return RecipeType.SMELTING;
+    }
+
+    private static ItemStack getCookingResult(AbstractFurnaceBlockEntity furnace,
+                                               ServerLevel level,
+                                               ItemStack inputStack) {
+        SingleRecipeInput input = new SingleRecipeInput(inputStack.copy());
+        var recipe = level.recipeAccess().getRecipeFor(
+                getCookingRecipeType(furnace), input, level);
+        return recipe.isPresent()
+                ? recipe.get().value().assemble(input, level.registryAccess())
+                : ItemStack.EMPTY;
+    }
+
+    private static boolean canFitFurnaceOutput(AbstractFurnaceBlockEntity furnace,
+                                               ItemStack result) {
+        if (result.isEmpty()) return false;
+        ItemStack output = furnace.getItem(2);
+        int maxStackSize = Math.min(result.getMaxStackSize(), furnace.getMaxStackSize());
+        if (output.isEmpty()) return result.getCount() <= maxStackSize;
+        if (!ItemStack.isSameItemSameComponents(output, result)) return false;
+        maxStackSize = Math.min(maxStackSize, output.getMaxStackSize());
+        return output.getCount() + result.getCount() <= maxStackSize;
     }
 
     /** Harvests the nearest mature CropBlock without requiring a mod-specific dependency. */
