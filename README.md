@@ -1,6 +1,6 @@
 # AI Player — Fabric Mod
 
-An AI-powered Minecraft companion for **Minecraft Java 1.21.11** using **Fabric** and **Java 21**.
+An AI-powered Minecraft companion for **Minecraft Java 1.21.1**. This compatibility branch targets Pawbound Companions 1.0.0. using **Fabric** and **Java 21**.
 
 The companion can follow its owner, wander around, react to nearby threats, and answer messages through an external AI provider.
 
@@ -20,8 +20,8 @@ The companion can follow its owner, wander around, react to nearby threats, and 
 
 ## Installation
 
-1. Install **Minecraft Java 1.21.11**.
-2. Install **Fabric Loader** for Minecraft 1.21.11.
+1. Install **Minecraft Java 1.21.1**.
+2. Install **Fabric Loader** for Minecraft 1.21.1.
 3. Install the matching **Fabric API**.
 4. Download the AI Player JAR from the repository's [Releases](https://github.com/veniaminminaj-tech/AIPlayer-Fabric/releases) or the latest successful [GitHub Actions build](https://github.com/veniaminminaj-tech/AIPlayer-Fabric/actions).
 5. Put the JAR in your Minecraft `mods` folder.
